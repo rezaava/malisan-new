@@ -155,7 +155,7 @@ class ExamController extends Controller
             return redirect()->back()->with('success', $message);
         } catch (\Exception $e) {
             return redirect()->back()
-                ->with('error', 'خطا در ثبت سوال: '.$e->getMessage())
+                ->with('error', 'خطا در ثبت سوال: ' . $e->getMessage())
                 ->withInput();
         }
     }
@@ -239,14 +239,13 @@ class ExamController extends Controller
             $question->save();
 
             return redirect()->back()->with('success', 'سوال شما با موفقیت ویرایش شد.');
-
         } catch (ModelNotFoundException $e) {
             return redirect()->back()
                 ->with('error', 'سوال موردنظر پیدا نشد یا امکان ویرایش آن وجود ندارد.')
                 ->withInput();
         } catch (\Exception $e) {
             return redirect()->back()
-                ->with('error', 'خطا در ویرایش سوال: '.$e->getMessage())
+                ->with('error', 'خطا در ویرایش سوال: ' . $e->getMessage())
                 ->withInput();
         }
     }
@@ -287,7 +286,7 @@ class ExamController extends Controller
 
         // اطلاعات طراح
         $designer = $question->user;
-        $designerName = $designer ? $designer->name.' '.$designer->family : 'نامشخص';
+        $designerName = $designer ? $designer->name . ' ' . $designer->family : 'نامشخص';
 
         return view('teacher.question-show', compact(
             'question',
@@ -364,7 +363,7 @@ class ExamController extends Controller
             if ($question->user) {
                 $question->designer_name = $question->user->hasRole('teacher')
                     ? 'استاد'
-                    : $question->user->name.' '.$question->user->family;
+                    : $question->user->name . ' ' . $question->user->family;
             } else {
                 $question->designer_name = 'نامشخص';
             }
@@ -500,7 +499,7 @@ class ExamController extends Controller
             }
         }
 
-        \Session::put('shuffled_question_'.$question->id, [
+        \Session::put('shuffled_question_' . $question->id, [
             'options' => $options,
             'correct_index' => $correctIndex,
         ]);
@@ -601,7 +600,7 @@ class ExamController extends Controller
 
             if ($showQuiz == 1) {
                 $previousQuestion = Question::find($currentAnswer->question_id);
-                $shuffledData = \Session::get('shuffled_question_'.$previousQuestion->id);
+                $shuffledData = \Session::get('shuffled_question_' . $previousQuestion->id);
                 if ($shuffledData) {
                     $shuffledOptionsPrev = $shuffledData['options'];
                     $correctIndexPrev = $shuffledData['correct_index'];
@@ -615,7 +614,7 @@ class ExamController extends Controller
 
             if ($showQuiz == 1) {
                 $previousQuestion = Question::find($currentAnswer->question_id);
-                $shuffledData = \Session::get('shuffled_question_'.$previousQuestion->id);
+                $shuffledData = \Session::get('shuffled_question_' . $previousQuestion->id);
                 if ($shuffledData) {
                     $shuffledOptionsPrev = $shuffledData['options'];
                     $correctIndexPrev = $shuffledData['correct_index'];
@@ -679,7 +678,7 @@ class ExamController extends Controller
             }
         }
 
-        \Session::put('shuffled_question_'.$nextQuestion->id, [
+        \Session::put('shuffled_question_' . $nextQuestion->id, [
             'options' => $options,
             'correct_index' => $correctIndex,
         ]);
@@ -750,7 +749,7 @@ class ExamController extends Controller
         $correctAnswers = 0;
 
         foreach ($answers as $ans) {
-            $shuffledData = \Session::get('shuffled_question_'.$ans->question_id);
+            $shuffledData = \Session::get('shuffled_question_' . $ans->question_id);
             if ($shuffledData) {
                 $correctIndex = $shuffledData['correct_index']; // ۰ تا ۳
                 // پاسخ ذخیره‌شده ۱ تا ۴ است، پس باید با ($correctIndex + 1) مقایسه شود
@@ -794,7 +793,7 @@ class ExamController extends Controller
                 ->first();
             $question['user_answer'] = $answer;
 
-            $shuffledData = \Session::get('shuffled_question_'.$question->id);
+            $shuffledData = \Session::get('shuffled_question_' . $question->id);
             if ($shuffledData) {
                 $question['shuffled_options'] = $shuffledData['options'];
                 $question['shuffled_correct_index'] = $shuffledData['correct_index'];
@@ -996,13 +995,15 @@ class ExamController extends Controller
         try {
             $questions = Question::where('session_id', $sessionId)
                 ->with('user')
+                ->withCount('scoreQuestions')
                 ->orderBy('created_at', 'desc')
                 ->get();
 
             $result = [];
+
             foreach ($questions as $q) {
-                // استفاده از ورتا برای تبدیل تاریخ
                 $date = '';
+
                 if ($q->created_at) {
                     $verta = Verta::instance($q->created_at);
                     $date = $verta->format('Y/m/d');
@@ -1019,8 +1020,9 @@ class ExamController extends Controller
                     'user_id' => $q->user_id,
                     'type' => $q->type,
                     'status' => $q->status,
-                    'user_name' => $q->user ? $q->user->name.' '.$q->user->family : 'نامشخص',
+                    'user_name' => $q->user ? $q->user->name . ' ' . $q->user->family : 'نامشخص',
                     'date' => $date,
+                    'editable' => $q->score_questions_count > 0 ? 0 : 1,
                 ];
             }
 
@@ -1029,11 +1031,10 @@ class ExamController extends Controller
                 'questions' => $result,
                 'count' => count($result),
             ]);
-
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'خطا در دریافت سوالات: '.$e->getMessage(),
+                'message' => 'خطا در دریافت سوالات: ' . $e->getMessage(),
             ], 500);
         }
     }

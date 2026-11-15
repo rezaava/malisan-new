@@ -734,11 +734,11 @@
                                 <div class="q-options">
                                     ${options.map(function(opt, i) {
                                         return `
-                                                            <span class="${q.answer == (i + 1) ? 'correct' : ''}">
-                                                                ${i + 1}. ${opt}
-                                                                ${q.answer == (i + 1) ? '✓' : ''}
-                                                            </span>
-                                                        `;
+                                                                <span class="${q.answer == (i + 1) ? 'correct' : ''}">
+                                                                    ${i + 1}. ${opt}
+                                                                    ${q.answer == (i + 1) ? '✓' : ''}
+                                                                </span>
+                                                            `;
                                     }).join('')}
                                 </div>
 
@@ -816,16 +816,15 @@
                     questions.forEach(function(q, index) {
                         const statusBadge = getStatusBadge(q.status);
 
-                        const editButton = q.status === null || q.status === undefined ?
+                        const editButton = Number(q.editable) === 1 ?
                             `
-                                <button type="button" class="edit-question-btn"
-                                    onclick="editQuestion(${Number(q.id)})">
-                                    <i class="fas fa-edit"></i>
-                                    ویرایش سوال
-                                </button>
-                            ` :
+        <button type="button" class="edit-question-btn"
+            onclick="editQuestion(${Number(q.id)})">
+            <i class="fas fa-edit"></i>
+            ویرایش سوال
+        </button>
+    ` :
                             '';
-
                         let questionHtml = `
                             <div class="question-list-item">
                                 <div class="q-text">
@@ -856,11 +855,11 @@
                                 <div class="q-options">
                                     ${options.map(function(opt, i) {
                                         return `
-                                                            <span class="${q.answer == (i + 1) ? 'correct' : ''}">
-                                                                ${i + 1}. ${opt || ''}
-                                                                ${q.answer == (i + 1) ? '✓' : ''}
-                                                            </span>
-                                                        `;
+                                                                <span class="${q.answer == (i + 1) ? 'correct' : ''}">
+                                                                    ${i + 1}. ${opt || ''}
+                                                                    ${q.answer == (i + 1) ? '✓' : ''}
+                                                                </span>
+                                                            `;
                                     }).join('')}
                                 </div>
 

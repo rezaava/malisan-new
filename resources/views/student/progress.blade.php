@@ -11,6 +11,16 @@
 @endsection
 
 @section('mohtava')
+    @php
+        $scoreQ = $score_soal;
+        $scoreD = $score_gozaresh;
+        $scoreE = $score_davari + $score_azmoon;
+        $scorePish = $score_pish_soal + $score_pish_gozaresh + $score_pish_azmoon;
+        $scoreTalash = $nomre['talash'];
+
+        $totalScore = $scoreQ + $scoreD + $scoreE + $scorePish + $scoreTalash;
+    @endphp
+
     <div class="progress-container">
         {{-- HEADER --}}
         <div class="progress-header">
@@ -29,27 +39,27 @@
 
         {{-- SCORE CARD --}}
         <div class="score-card">
-            <div class="total-score">{{ number_format($nomre['total'], 2) }}</div>
+            <div class="total-score">{{ number_format($totalScore, 2) }}</div>
             <div class="total-label">نمره نهایی (از ۱۰۰)</div>
             <div class="score-sub">
                 <div class="item">
-                    <span class="num">{{ number_format($nomre['q'], 2) }}</span>
+                    <span class="num">{{ number_format($scoreQ, 2) }}</span>
                     <span class="label">سوالات</span>
                 </div>
                 <div class="item">
-                    <span class="num">{{ number_format($nomre['d'], 2) }}</span>
+                    <span class="num">{{ number_format($scoreD, 2) }}</span>
                     <span class="label">گزارش‌ها</span>
                 </div>
                 <div class="item">
-                    <span class="num">{{ number_format($nomre['e'], 2) }}</span>
+                    <span class="num">{{ number_format($scoreE, 2) }}</span>
                     <span class="label">تکالیف</span>
                 </div>
                 <div class="item">
-                    <span class="num">{{ number_format($nomre['pish'], 2) }}</span>
+                    <span class="num">{{ number_format($scorePish, 2) }}</span>
                     <span class="label">پیشرفت</span>
                 </div>
                 <div class="item">
-                    <span class="num">{{ number_format($nomre['talash'], 2) }}</span>
+                    <span class="num">{{ number_format($scoreTalash, 2) }}</span>
                     <span class="label">تلاش</span>
                 </div>
                 @if($nomre['final'] !== null)
@@ -123,7 +133,8 @@
                                     <td data-label="فعالیت">{{ $row['label'] }}</td>
                                     <td data-label="تعداد" style="text-align:center;">{{ $row['count'] }}</td>
                                     <td data-label="امتیاز" style="text-align:center;font-weight:700;color:#1e6f9f;">
-                                        {{ number_format($row['score'], 2) }}</td>
+                                        {{ number_format($row['score'], 2) }}
+                                    </td>
                                     <td data-label="سقف" style="text-align:center;">{{ $row['max'] }}</td>
                                     <td data-label="پیشرفت">
                                         <div class="progress-bar-wrap">
@@ -199,10 +210,12 @@
                                 @php $pct = $row['max'] > 0 ? min(($row['score'] / $row['max']) * 100, 100) : 0; @endphp
                                 <tr>
                                     <td data-label="فعالیت">{{ $row['label'] }}</td>
-                                    <td data-label="وضعیت" style="text-align:center;">{{ number_format($row['status'], 2) }}
+                                    <td data-label="وضعیت" style="text-align:center;">
+                                        {{ number_format($row['status'], 2) }}
                                     </td>
                                     <td data-label="امتیاز" style="text-align:center;font-weight:700;color:#1e6f9f;">
-                                        {{ number_format($row['score'], 2) }}</td>
+                                        {{ number_format($row['score'], 2) }}
+                                    </td>
                                     <td data-label="سقف" style="text-align:center;">{{ $row['max'] }}</td>
                                     <td data-label="پیشرفت">
                                         <div class="progress-bar-wrap">
@@ -229,8 +242,9 @@
                 </div>
                 <div class="info">
                     <span>سقف: <strong>20</strong></span>
-                    <span>تاکنون: <strong class="score"
-                            style="color:#ff9800;">{{ number_format($mostamer_score, 2) }}</strong></span>
+                    <span>تاکنون: <strong class="score" style="color:#ff9800;">
+                        {{ number_format($mostamer_score, 2) }}
+                    </strong></span>
                     <span><i class="fas fa-chevron-down" style="font-size:12px;color:#6b7a8f;"></i></span>
                 </div>
             </div>
@@ -245,11 +259,13 @@
                             <tr>
                                 <td data-label="نمره نهایی">نمره نهایی (از ۲۰)</td>
                                 <td data-label="مقدار" style="font-weight:700;color:#ff9800;font-size:18px;">
-                                    {{ number_format($mostamer_score, 2) }}</td>
+                                    {{ number_format($mostamer_score, 2) }}
+                                </td>
                             </tr>
                             <tr>
                                 <td data-label="توضیح">توضیح</td>
-                                <td data-label="مقدار">نمره ارزشیابی مستمر بر اساس فعالیت کلاسی و پیشرفت درسی محاسبه می‌شود.
+                                <td data-label="مقدار">
+                                    نمره ارزشیابی مستمر بر اساس فعالیت کلاسی و پیشرفت درسی محاسبه می‌شود.
                                 </td>
                             </tr>
                         </tbody>
@@ -332,16 +348,16 @@
                         );
                     }
                 },
-        fill: { opacity: 1 },
-        colors: ['#1e6f9f', '#4caf50', '#ff9800', '#9c27b0', '#f44336'],
-            legend: {
-            position: 'bottom',
-                horizontalAlign: 'center'
-        }
+                fill: { opacity: 1 },
+                colors: ['#1e6f9f', '#4caf50', '#ff9800', '#9c27b0', '#f44336'],
+                legend: {
+                    position: 'bottom',
+                    horizontalAlign: 'center'
+                }
             };
 
-        var chart = new ApexCharts(document.querySelector("#progressChart"), options);
-        chart.render();
+            var chart = new ApexCharts(document.querySelector("#progressChart"), options);
+            chart.render();
         });
     </script>
 @endsection

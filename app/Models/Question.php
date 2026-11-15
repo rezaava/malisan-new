@@ -11,9 +11,21 @@ class Question extends Model
 
     protected $table = 'questions';
     protected $fillable = [
-        'question', 'answer1', 'answer2', 'answer3', 'answer4', 'answer',
-        'user_id', 'session_id', 'status', 'star', 'counter', 'is_edit',
-        'score', 'level', 'comment'
+        'question',
+        'answer1',
+        'answer2',
+        'answer3',
+        'answer4',
+        'answer',
+        'user_id',
+        'session_id',
+        'status',
+        'star',
+        'counter',
+        'is_edit',
+        'score',
+        'level',
+        'comment'
     ];
 
     public function user()
@@ -34,5 +46,9 @@ class Question extends Model
     public function leitners()
     {
         return $this->hasMany(Leitner::class, 'question_id');
+    }
+    public function scoreQuestions()
+    {
+        return $this->hasMany(ScoreQuestion::class, 'question_id');
     }
 }

@@ -41,7 +41,7 @@
 
             <div class="onboarding-question-box">
                 <p class="onboarding-question-text">
-                    {{ $survey->text ?? 'هدف شما از شرکت در این دوره چیست؟' }}
+                    {!! $survey->text ?? 'هدف شما از شرکت در این دوره چیست؟' !!}
                 </p>
             </div>
 

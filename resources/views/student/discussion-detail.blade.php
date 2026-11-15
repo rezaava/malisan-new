@@ -121,10 +121,6 @@
                 @if($scores->count() > 0)
                     @foreach($scores as $score)
                         <div class="score-item">
-                            <span class="score-user">
-                                <i class="fas fa-user" style="color:#1e6f9f;"></i>
-                                {{ $score->user->name ?? 'ناشناس' }} {{ $score->user->family ?? '' }}
-                            </span>
 
                             @if($score->status === 'approved')
                                 <span class="score-value 
