@@ -519,11 +519,8 @@
         }
     </style>
 @endsection
-
 @section('mohtava')
-
     <div class="self-test-wrapper">
-        {{-- هدر --}}
         <div class="test-header">
             <span class="title">سوال <span id="currentNum">{{ $num ?? 1 }}</span> از <span
                     id="totalQ">{{ $q_num ?? 10 }}</span></span>
@@ -533,89 +530,66 @@
             </span>
         </div>
 
-        {{-- نمایش تایمر اگر فعال باشد --}}
         @if ($timerData['enabled'] ?? false)
             <div class="timer-container" id="timerContainer">
                 <span class="timer-icon"><i class="fas fa-hourglass-half"></i></span>
-                @if ($timerData['type'] == 'per_question')
+                @if (($timerData['type'] ?? '') == 'per_question')
                     <div class="circle-timer" id="circleTimer">
                         <svg width="50" height="50" viewBox="0 0 50 50">
                             <circle class="bg" cx="25" cy="25" r="20" />
-                            <circle class="progress" id="circleProgress" cx="25" cy="25" r="20"
-                                stroke-dasharray="125.6" stroke-dashoffset="0" />
+                            <circle class="progress" id="circleProgress" cx="25" cy="25" r="20" stroke-dasharray="125.6"
+                                stroke-dashoffset="0" />
                         </svg>
                         <span class="timer-text" id="circleTimerText">{{ $timerData['time_per_question'] }}</span>
                     </div>
                     <span class="timer-display" id="timerDisplay">{{ $timerData['time_per_question'] }} ثانیه</span>
                     <span class="timer-label">زمان باقی‌مانده برای این سوال</span>
-                @elseif($timerData['type'] == 'total')
-                    <span class="timer-display" id="timerDisplay">
-                        {{ gmdate('H:i:s', $timerData['total_time']) }}
-                    </span>
+                @elseif(($timerData['type'] ?? '') == 'total')
+                    <span class="timer-display" id="timerDisplay">{{ gmdate('H:i:s', $timerData['total_time']) }}</span>
                     <span class="timer-label">زمان باقی‌مانده کل آزمون</span>
                 @endif
             </div>
         @endif
 
-        {{-- باکس فیدبک --}}
         <div id="feedbackBox" class="feedback-box"></div>
 
-        {{-- نمایش سوال قبلی (فقط در حالت غیر AJAX) --}}
-        @if ($showQuiz == 1 && isset($previousQuestion) && $previousQuestion && !request()->ajax())
+        @if (($showQuiz ?? 0) == 1 && isset($previousQuestion) && $previousQuestion && !request()->ajax())
             <div class="prev-question-box">
                 <div class="label">سوال قبلی:</div>
                 <div class="qtext">{!! $previousQuestion->question !!}</div>
-                <div>
-                    @php
-                        $shuffledPrev = $shuffledOptionsPrev ?? [];
-                    @endphp
-                    @foreach ($shuffledPrev as $index => $opt)
+
+                @if ((int) $previousQuestion->type === 0)
+                    @foreach (($shuffledOptionsPrev ?? []) as $index => $opt)
                         @php
                             $isUserAnswer = isset($userAnswerIndex) && $userAnswerIndex == $index;
                             $isCorrectAnswer = isset($correctIndexPrev) && $correctIndexPrev == $index;
-                            $class = '';
-                            if ($isCorrectAnswer) {
-                                $class = 'correct-answer';
-                            } elseif ($isUserAnswer && !$isCorrectAnswer) {
-                                $class = 'wrong-answer';
-                            }
+                            $class = $isCorrectAnswer ? 'correct-answer' : ($isUserAnswer ? 'wrong-answer' : '');
                         @endphp
                         <div class="option-item {{ $class }} disabled">{!! $opt['value'] !!}</div>
                     @endforeach
-                </div>
+                @else
+                    <p>پاسخ شما: {{ $previousQuestion->user_answer_text ?? 'بدون پاسخ' }}</p>
+                    <p>پاسخ صحیح: {{ $previousQuestion->correct_answer_text ?? $previousQuestion->answer }}</p>
+                @endif
             </div>
             <hr class="divider">
         @endif
 
-        {{-- سوال فعلی --}}
         <div id="questionContainer">
-            <div class="question-text" id="questionText">
-                {!! $question->question ?? 'سوال یافت نشد' !!}
-            </div>
-
+            <div class="question-text" id="questionText">{!! $question->question ?? 'سوال یافت نشد' !!}</div>
             <div id="optionsList">
-                @php
-                    if (isset($shuffledOptions) && count($shuffledOptions) > 0) {
-                        $options = $shuffledOptions;
-                    } else {
-                        $options = [
-                            ['value' => $question->answer1 ?? ''],
-                            ['value' => $question->answer2 ?? ''],
-                            ['value' => $question->answer3 ?? ''],
-                            ['value' => $question->answer4 ?? ''],
-                        ];
-                    }
-                @endphp
-
-                @foreach ($options as $index => $opt)
-                    <div class="option-item" data-value="{{ $index }}" onclick="selectOption(this)">
-                        {!! $opt['value'] !!}
-                    </div>
-                @endforeach
+                @if ((int) ($question->type ?? 0) === 0)
+                    @foreach (($shuffledOptions ?? []) as $index => $opt)
+                        <div class="option-item" data-value="{{ $index }}" onclick="selectOption(this)">{!! $opt['value'] !!}</div>
+                    @endforeach
+                @else
+                    <textarea id="shortAnswerInput" class="form-control" rows="3" maxlength="500"
+                        placeholder="پاسخ خود را وارد کنید..."
+                        style="width:100%;padding:12px;border-radius:8px;border:1px solid #ddd;"></textarea>
+                @endif
             </div>
         </div>
 
-        {{-- دکمه‌ها --}}
         <div class="form-actions">
             <button id="submitBtn" class="btn-primary">
                 <i class="fas fa-check"></i> ثبت پاسخ
@@ -625,20 +599,18 @@
             </button>
         </div>
 
-        {{-- باکس خطا --}}
         <div id="errorBox" class="error-box"></div>
 
-        {{-- هیدن‌ها --}}
         <input type="hidden" id="answerId" value="{{ $newAnswer->id ?? $answer->id }}">
+        <input type="hidden" id="questionType" value="{{ (int) ($question->type ?? 0) }}">
         <input type="hidden" id="showQuiz" value="{{ $showQuiz ?? 0 }}">
         <input type="hidden" id="timerType" value="{{ $timerData['type'] ?? '' }}">
         <input type="hidden" id="timePerQuestion" value="{{ $timerData['time_per_question'] ?? 0 }}">
         <input type="hidden" id="totalTime" value="{{ $timerData['total_time'] ?? 0 }}">
-        <input type="hidden" id="timerEnabled" value="{{ $timerData['enabled'] ? 1 : 0 }}">
+        <input type="hidden" id="timerEnabled" value="{{ !empty($timerData['enabled']) ? 1 : 0 }}">
         <input type="hidden" id="quizId" value="{{ $quiz->id ?? 0 }}">
     </div>
 
-    {{-- مودال گزارش ایراد --}}
     <div class="modal-overlay" id="reportModal">
         <div class="modal-container">
             <div class="modal-header">
@@ -653,10 +625,9 @@
                     <input type="hidden" name="question_id" id="reportQuestionId" value="{{ $question->id ?? 0 }}">
                     <div class="form-group">
                         <label>توضیحات ایراد <span class="required">*</span></label>
-                        <textarea name="description" id="reportDescription" placeholder="مشکل را به طور دقیق توضیح دهید..." required></textarea>
-                        <div class="char-counter">
-                            <span id="charCount">0</span> / 1000
-                        </div>
+                        <textarea name="description" id="reportDescription" placeholder="مشکل را به طور دقیق توضیح دهید..."
+                            required></textarea>
+                        <div class="char-counter"><span id="charCount">0</span> / 1000</div>
                     </div>
                     <div class="modal-actions">
                         <button type="button" class="btn-cancel" onclick="closeReportModal()">انصراف</button>
@@ -670,9 +641,6 @@
     </div>
 
     <script>
-        // =============================================
-        // متغیرهای اصلی
-        // =============================================
         let selectedOption = null;
         let isLoading = false;
         const showQuiz = parseInt(document.getElementById('showQuiz').value);
@@ -682,44 +650,69 @@
         let timeLeft = 0;
         let isFirstAutoSubmit = true;
 
-        // =============================================
-        // توابع تایمر
-        // =============================================
+        const nextUrl = @json(route('student.selfTest.next'));
+        const reportUrl = @json(route('question.report.store'));
+        const csrfToken = @json(csrf_token());
+        const resultUrl = @json(route('student.selfTest.results', ['quiz_id' => '__QUIZ_ID__']));
+
+        function getResultUrl(quizId) {
+            return resultUrl.replace('__QUIZ_ID__', quizId);
+        }
+
+        function getCurrentAnswer() {
+            const type = parseInt(document.getElementById('questionType').value);
+
+            if (type === 0) {
+                return selectedOption ? selectedOption.dataset.value : null;
+            }
+
+            const input = document.getElementById('shortAnswerInput');
+            return input && input.value.trim() !== '' ? input.value.trim() : null;
+        }
+
         function startTimer() {
             if (!timerEnabled) return;
 
             if (timerType === 'per_question') {
                 const initial = parseInt(document.getElementById('timePerQuestion').value);
                 if (isNaN(initial) || initial <= 0) return;
+
                 timeLeft = initial;
                 updateCircleTimer(initial, initial);
+
                 if (timerInterval) clearInterval(timerInterval);
+
                 timerInterval = setInterval(() => {
                     timeLeft--;
+
                     if (timeLeft <= 0) {
                         clearInterval(timerInterval);
                         timerInterval = null;
-                        if (!isLoading) {
-                            autoSubmit();
-                        }
+                        if (!isLoading) autoSubmit();
                         return;
                     }
+
                     updateCircleTimer(timeLeft, initial);
                 }, 1000);
             } else if (timerType === 'total') {
                 const initial = parseInt(document.getElementById('totalTime').value);
                 if (isNaN(initial) || initial <= 0) return;
+
                 timeLeft = initial;
                 updateTotalTimer(initial);
+
                 if (timerInterval) clearInterval(timerInterval);
+
                 timerInterval = setInterval(() => {
                     timeLeft--;
+
                     if (timeLeft <= 0) {
                         clearInterval(timerInterval);
                         timerInterval = null;
                         finishTest();
                         return;
                     }
+
                     updateTotalTimer(timeLeft);
                 }, 1000);
             }
@@ -729,35 +722,32 @@
             const circle = document.getElementById('circleProgress');
             const text = document.getElementById('circleTimerText');
             const display = document.getElementById('timerDisplay');
-            const radius = 20;
-            const circumference = 2 * Math.PI * radius;
-            const offset = circumference * (1 - current / total);
-            circle.style.strokeDashoffset = offset;
+
+            if (!circle || !text || !display) return;
+
+            const circumference = 2 * Math.PI * 20;
+            circle.style.strokeDashoffset = circumference * (1 - current / total);
             text.textContent = current;
             display.textContent = current + ' ثانیه';
-            if (current <= 5) {
-                circle.classList.add('warning');
-                display.classList.add('warning');
-            } else {
-                circle.classList.remove('warning');
-                display.classList.remove('warning');
-            }
+
+            circle.classList.toggle('warning', current <= 5);
+            display.classList.toggle('warning', current <= 5);
         }
 
         function updateTotalTimer(seconds) {
             const display = document.getElementById('timerDisplay');
+            if (!display) return;
+
             const hours = Math.floor(seconds / 3600);
             const minutes = Math.floor((seconds % 3600) / 60);
             const secs = seconds % 60;
+
             display.textContent =
                 String(hours).padStart(2, '0') + ':' +
                 String(minutes).padStart(2, '0') + ':' +
                 String(secs).padStart(2, '0');
-            if (seconds <= 60) {
-                display.classList.add('warning');
-            } else {
-                display.classList.remove('warning');
-            }
+
+            display.classList.toggle('warning', seconds <= 60);
         }
 
         function stopTimer() {
@@ -767,242 +757,229 @@
             }
         }
 
-        // =============================================
-        // ارسال خودکار (بدون پاسخ) - فقط برای per_question
-        // =============================================
-        function autoSubmit() {
-            if (isLoading) return;
-            if (!isFirstAutoSubmit) return;
-            isFirstAutoSubmit = false;
-
+        function sendAnswer(answer) {
             const answerId = document.getElementById('answerId').value;
+
+            return fetch(nextUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({
+                    answer_id: answerId,
+                    answer: answer
+                })
+            }).then(response => response.json());
+        }
+
+        function autoSubmit() {
+            if (isLoading || !isFirstAutoSubmit) return;
+
+            isFirstAutoSubmit = false;
             isLoading = true;
             document.getElementById('submitBtn').disabled = true;
-            document.querySelectorAll('.option-item').forEach(el => el.style.pointerEvents = 'none');
 
-            fetch('{{ route('student.selfTest.next') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-                    body: JSON.stringify({
-                        answer_id: answerId
-                    })
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (!data.success) {
-                        showError(data.message || 'خطا در ارسال خودکار');
-                        resetAfterError();
-                        return;
-                    }
-                    if (data.finished) {
-                        stopTimer();
-                        window.location.href = '{{ route('student.selfTest.results', ['quiz_id' => ':quiz_id']) }}'
-                            .replace(':quiz_id', data.quiz_id);
-                        return;
-                    }
-                    if (showQuiz === 1 && data.previous && data.previous.question) {
-                        showPreviousQuestion(data.previous);
-                    }
-                    const next = data.next;
-                    setTimeout(function() {
-                        updateQuestion(next);
-                        resetAfterSuccess();
-                        if (timerType === 'per_question') {
-                            isFirstAutoSubmit = true;
-                            startTimer();
-                        }
-                    }, showQuiz === 1 ? 3000 : 0);
-                })
-                .catch(function() {
-                    showError('خطا در ارتباط با سرور.');
-                    resetAfterError();
-                });
+            const answer = getCurrentAnswer();
+
+            sendAnswer(answer).then(data => {
+                handleNextResponse(data);
+            }).catch(() => {
+                showError('خطا در ارتباط با سرور.');
+                resetAfterError();
+            });
         }
 
-        // =============================================
-        // پایان آزمون (زمان کل تمام شد)
-        // =============================================
         function finishTest() {
             if (isLoading) return;
-            const answerId = document.getElementById('answerId').value;
+
             isLoading = true;
-            fetch('{{ route('student.selfTest.next') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-                    body: JSON.stringify({
-                        answer_id: answerId
-                    })
-                })
-                .then(response => response.json())
-                .then(data => {
-                    stopTimer();
-                    if (data.finished) {
-                        window.location.href = '{{ route('student.selfTest.results', ['quiz_id' => ':quiz_id']) }}'
-                            .replace(':quiz_id', data.quiz_id);
-                    } else {
-                        const quizId = document.getElementById('quizId').value;
-                        window.location.href = '{{ route('student.selfTest.results', ['quiz_id' => ':quiz_id']) }}'
-                            .replace(':quiz_id', quizId);
-                    }
-                })
-                .catch(() => {
-                    const quizId = document.getElementById('quizId').value;
-                    window.location.href = '{{ route('student.selfTest.results', ['quiz_id' => ':quiz_id']) }}'
-                        .replace(':quiz_id', quizId);
-                });
+            stopTimer();
+
+            const answer = getCurrentAnswer();
+
+            sendAnswer(answer).then(data => {
+                if (data.finished) {
+                    window.location.href = getResultUrl(data.quiz_id);
+                    return;
+                }
+
+                const quizId = document.getElementById('quizId').value;
+                window.location.href = getResultUrl(quizId);
+            }).catch(() => {
+                const quizId = document.getElementById('quizId').value;
+                window.location.href = getResultUrl(quizId);
+            });
         }
 
-        // =============================================
-        // انتخاب گزینه
-        // =============================================
         function selectOption(element) {
             if (isLoading) return;
-            document.querySelectorAll('.option-item').forEach(item => {
+
+            document.querySelectorAll('#optionsList .option-item').forEach(item => {
                 item.classList.remove('selected');
             });
+
             element.classList.add('selected');
             selectedOption = element;
             document.getElementById('submitBtn').disabled = false;
         }
 
-        // =============================================
-        // ثبت پاسخ دستی (اصلاح شده: توقف تایمر فقط برای per_question)
-        // =============================================
-        document.getElementById('submitBtn').addEventListener('click', function(e) {
+        document.getElementById('submitBtn').addEventListener('click', function (e) {
             e.preventDefault();
+
             if (isLoading) return;
-            if (!selectedOption) {
-                showError('لطفاً یک گزینه را انتخاب کنید.');
+
+            const answer = getCurrentAnswer();
+
+            if (answer === null) {
+                const type = parseInt(document.getElementById('questionType').value);
+                showError(type === 0 ? 'لطفاً یک گزینه را انتخاب کنید.' : 'لطفاً پاسخ خود را وارد کنید.');
                 return;
             }
-            // توقف تایمر فقط در حالت "به ازای هر سوال"
-            if (timerType === 'per_question') {
-                stopTimer();
-            }
-            // در حالت کل آزمون، تایمر را متوقف نکن
 
-            const answerId = document.getElementById('answerId').value;
-            const selectedValue = selectedOption.dataset.value;
+            if (timerType === 'per_question') stopTimer();
+
             isLoading = true;
             this.disabled = true;
-            document.querySelectorAll('.option-item').forEach(el => el.style.pointerEvents = 'none');
 
-            fetch('{{ route('student.selfTest.next') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-                    body: JSON.stringify({
-                        answer_id: answerId,
-                        answer: selectedValue
-                    })
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (!data.success) {
-                        showError(data.message || 'خطا در ارسال پاسخ');
-                        resetAfterError();
-                        return;
-                    }
-                    if (data.finished) {
-                        stopTimer();
-                        window.location.href =
-                            '{{ route('student.selfTest.results', ['quiz_id' => ':quiz_id']) }}'
-                            .replace(':quiz_id', data.quiz_id);
-                        return;
-                    }
-                    if (showQuiz === 1 && data.previous && data.previous.question) {
-                        showPreviousQuestion(data.previous);
-                    }
-                    const next = data.next;
-                    setTimeout(function() {
-                        updateQuestion(next);
-                        resetAfterSuccess();
-                        if (timerType === 'per_question') {
-                            isFirstAutoSubmit = true;
-                            startTimer();
-                        }
-                        // برای total، تایمر از قبل در حال اجراست و نیازی به restart ندارد
-                    }, showQuiz === 1 ? 3000 : 0);
-                })
-                .catch(function() {
-                    showError('خطا در ارتباط با سرور.');
-                    resetAfterError();
-                });
+            sendAnswer(answer).then(data => {
+                handleNextResponse(data);
+            }).catch(() => {
+                showError('خطا در ارتباط با سرور.');
+                resetAfterError();
+            });
         });
 
-        // =============================================
-        // نمایش سوال قبلی (در حالت show_quiz==1)
-        // =============================================
+        function handleNextResponse(data) {
+            if (!data.success) {
+                showError(data.message || 'خطا در ارسال پاسخ');
+                resetAfterError();
+                return;
+            }
+
+            if (data.finished) {
+                stopTimer();
+                window.location.href = getResultUrl(data.quiz_id);
+                return;
+            }
+
+            if (showQuiz === 1 && data.previous) {
+                showPreviousQuestion(data.previous);
+            }
+
+            setTimeout(() => {
+                updateQuestion(data.next);
+                resetAfterSuccess();
+
+                if (timerType === 'per_question') {
+                    isFirstAutoSubmit = true;
+                    startTimer();
+                }
+            }, showQuiz === 1 ? 3000 : 0);
+        }
+
         function showPreviousQuestion(prev) {
             const fb = document.getElementById('feedbackBox');
             fb.className = 'feedback-box ' + (prev.is_correct ? 'correct' : 'incorrect');
-            fb.textContent = (prev.is_correct ? '✅ پاسخ شما صحیح بود!' : '❌ پاسخ شما صحیح نبود.');
+
+            if (!prev.has_answer) {
+                fb.textContent = '⏱️ پاسخی برای این سوال ثبت نکردید.';
+            } else {
+                fb.textContent = prev.is_correct
+                    ? '✅ پاسخ شما صحیح بود!'
+                    : '❌ پاسخ شما صحیح نبود.';
+            }
 
             document.getElementById('questionText').innerHTML = prev.question;
 
             const container = document.getElementById('optionsList');
             container.innerHTML = '';
-            prev.options.forEach(function(opt, index) {
-                const div = document.createElement('div');
-                div.className = 'option-item disabled';
-                if (index === prev.correct_index) {
-                    div.classList.add('correct-answer');
-                } else if (index === prev.user_answer_index && index !== prev.correct_index) {
-                    div.classList.add('wrong-answer');
-                }
-                div.innerHTML = opt.value;
-                container.appendChild(div);
-            });
+
+            if (parseInt(prev.type) === 0) {
+                (prev.options || []).forEach((opt, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'option-item disabled';
+
+                    if (index === prev.correct_index) {
+                        div.classList.add('correct-answer');
+                    } else if (index === prev.user_answer_index) {
+                        div.classList.add('wrong-answer');
+                    }
+
+                    div.innerHTML = opt.value;
+                    container.appendChild(div);
+                });
+            } else {
+                const userAnswer = document.createElement('div');
+                userAnswer.className = 'prev-question-box';
+                userAnswer.innerHTML =
+                    '<div class="label">پاسخ شما:</div><div class="qtext"></div>';
+                userAnswer.querySelector('.qtext').textContent =
+                    prev.user_answer || 'بدون پاسخ';
+
+                const correctAnswer = document.createElement('div');
+                correctAnswer.className = 'prev-question-box';
+                correctAnswer.innerHTML =
+                    '<div class="label">پاسخ صحیح:</div><div class="qtext"></div>';
+                correctAnswer.querySelector('.qtext').textContent =
+                    prev.correct_answer || '';
+
+                container.appendChild(userAnswer);
+                container.appendChild(correctAnswer);
+            }
 
             document.getElementById('submitBtn').disabled = true;
         }
 
-        // =============================================
-        // بارگذاری سوال بعدی
-        // =============================================
         function updateQuestion(next) {
             document.getElementById('questionText').innerHTML = next.question_text;
 
             const container = document.getElementById('optionsList');
             container.innerHTML = '';
-            next.options.forEach(function(opt, index) {
-                const div = document.createElement('div');
-                div.className = 'option-item';
-                div.dataset.value = index;
-                div.innerHTML = opt.value;
-                div.setAttribute('onclick', 'selectOption(this)');
-                container.appendChild(div);
-            });
+
+            const questionType = parseInt(next.question_type);
+
+            document.getElementById('questionType').value = questionType;
+            document.getElementById('reportQuestionId').value = next.question_id;
+
+            if (questionType === 0) {
+                (next.options || []).forEach((opt, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'option-item';
+                    div.dataset.value = index;
+                    div.innerHTML = opt.value;
+                    div.onclick = function () {
+                        selectOption(this);
+                    };
+                    container.appendChild(div);
+                });
+            } else {
+                const textarea = document.createElement('textarea');
+                textarea.id = 'shortAnswerInput';
+                textarea.className = 'form-control';
+                textarea.rows = 3;
+                textarea.maxLength = 500;
+                textarea.placeholder = 'پاسخ خود را وارد کنید...';
+                textarea.style.cssText = 'width:100%;padding:12px;border-radius:8px;border:1px solid #ddd;';
+                container.appendChild(textarea);
+            }
 
             document.getElementById('currentNum').textContent = next.num;
             document.getElementById('answeredCount').textContent = next.num - 1;
             document.getElementById('answerId').value = next.answer_id;
             document.getElementById('feedbackBox').className = 'feedback-box';
             document.getElementById('feedbackBox').textContent = '';
-            document.getElementById('submitBtn').disabled = false;
+
             selectedOption = null;
-            isLoading = false;
-            document.querySelectorAll('.option-item').forEach(el => el.style.pointerEvents = '');
+            document.getElementById('submitBtn').disabled = false;
         }
 
-        // =============================================
-        // توابع کمکی
-        // =============================================
         function showError(msg) {
             const box = document.getElementById('errorBox');
             box.textContent = '⚠️ ' + msg;
             box.style.display = 'block';
+
             setTimeout(() => {
                 box.style.display = 'none';
             }, 4000);
@@ -1011,26 +988,23 @@
         function resetAfterError() {
             isLoading = false;
             document.getElementById('submitBtn').disabled = false;
-            document.querySelectorAll('.option-item').forEach(el => el.style.pointerEvents = '');
         }
 
         function resetAfterSuccess() {
             isLoading = false;
             document.getElementById('submitBtn').disabled = false;
-            document.querySelectorAll('.option-item').forEach(el => el.style.pointerEvents = '');
             selectedOption = null;
         }
 
-        // =============================================
-        // مودال گزارش ایراد
-        // =============================================
         function openReportModal() {
             const modal = document.getElementById('reportModal');
             const questionId = document.getElementById('reportQuestionId').value;
+
             if (!questionId || questionId == 0) {
                 showToast('خطا در شناسایی سوال', 'error');
                 return;
             }
+
             modal.classList.add('active');
             document.body.style.overflow = 'hidden';
             document.getElementById('reportDescription').focus();
@@ -1041,26 +1015,23 @@
             document.body.style.overflow = 'auto';
         }
 
-        document.getElementById('reportModal').addEventListener('click', function(e) {
+        document.getElementById('reportModal').addEventListener('click', function (e) {
             if (e.target === this) closeReportModal();
         });
 
-        document.addEventListener('keydown', function(e) {
+        document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') closeReportModal();
         });
 
-        document.getElementById('reportDescription').addEventListener('input', function() {
+        document.getElementById('reportDescription').addEventListener('input', function () {
             const count = this.value.length;
             document.getElementById('charCount').textContent = count;
-            if (count > 1000) {
-                document.getElementById('charCount').classList.add('error');
-            } else {
-                document.getElementById('charCount').classList.remove('error');
-            }
+            document.getElementById('charCount').classList.toggle('error', count > 1000);
         });
 
-        document.getElementById('reportForm').addEventListener('submit', function(e) {
+        document.getElementById('reportForm').addEventListener('submit', function (e) {
             e.preventDefault();
+
             const submitBtn = document.getElementById('submitReportBtn');
             const description = document.getElementById('reportDescription').value.trim();
             const questionId = document.getElementById('reportQuestionId').value;
@@ -1070,20 +1041,25 @@
                 return;
             }
 
+            if (description.length > 1000) {
+                showToast('توضیحات نباید بیشتر از ۱۰۰۰ کاراکتر باشد.', 'error');
+                return;
+            }
+
             submitBtn.disabled = true;
             submitBtn.innerHTML = '<span class="spinner"></span> در حال ارسال...';
 
-            fetch('{{ route('question.report.store') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                    },
-                    body: JSON.stringify({
-                        question_id: questionId,
-                        description: description
-                    })
+            fetch(reportUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken
+                },
+                body: JSON.stringify({
+                    question_id: questionId,
+                    description: description
                 })
+            })
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
@@ -1102,19 +1078,23 @@
                 });
         });
 
-        // =============================================
-        // Toast
-        // =============================================
         function showToast(message, type) {
             const old = document.querySelector('.toast-message');
             if (old) old.remove();
 
             const toast = document.createElement('div');
             toast.className = 'toast-message ' + type;
-            toast.innerHTML = `
-            <span>${message}</span>
-            <button class="toast-close" onclick="this.parentElement.remove()">&times;</button>
-        `;
+
+            const text = document.createElement('span');
+            text.textContent = message;
+
+            const close = document.createElement('button');
+            close.className = 'toast-close';
+            close.textContent = '×';
+            close.onclick = () => toast.remove();
+
+            toast.appendChild(text);
+            toast.appendChild(close);
             document.body.appendChild(toast);
 
             setTimeout(() => {
@@ -1126,14 +1106,8 @@
             }, 5000);
         }
 
-        // =============================================
-        // راه‌اندازی اولیه
-        // =============================================
-        document.addEventListener('DOMContentLoaded', function() {
-            if (timerEnabled) {
-                startTimer();
-            }
+        document.addEventListener('DOMContentLoaded', function () {
+            if (timerEnabled) startTimer();
         });
     </script>
-
 @endsection

@@ -201,7 +201,7 @@
                         <i class="fas fa-question-circle" style="color:#1e6f9f;"></i>
                         سوال (طراح: {{ $designerName }} {{ $designerFamily }})
                     </div>
-                    <div class="q-text has-margin">{{ $report->question->question ?? 'سوال حذف شده است' }}</div>
+                    <div class="q-text has-margin">{!! $report->question->question ?? 'سوال حذف شده است' !!}</div>
                     
                     {{-- گزینه‌ها --}}
                     <div class="options-grid-inline">

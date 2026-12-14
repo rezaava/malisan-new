@@ -30,12 +30,12 @@ class ExamController extends Controller
 
         $setting = Setting::where('course_id', $course->id)->first();
 
-        if ($setting && ! Auth::user()->hasRole('admin|teacher') && $setting->soal_last == 1) {
+        if ($setting && !Auth::user()->hasRole('admin|teacher') && $setting->soal_last == 1) {
             $lastSession = Session::where('course_id', $course->id)
                 ->orderBy('id', 'desc') // یا orderBy('session_number', 'desc') اگر چنین فیلدی دارید
                 ->first();
 
-            if (! $lastSession || $session->id != $lastSession->id) {
+            if (!$lastSession || $session->id != $lastSession->id) {
                 return redirect()->back()->with('error', 'شما فقط می‌توانید برای آخرین جلسه این درس سوال طراحی کنید.');
             }
         }
@@ -93,7 +93,7 @@ class ExamController extends Controller
                 ->orderBy('id', 'desc')
                 ->first();
 
-            if (! $lastSession || $session->id != $lastSession->id) {
+            if (!$lastSession || $session->id != $lastSession->id) {
                 return redirect()->back()
                     ->with('error', 'شما فقط می‌توانید برای آخرین جلسه این درس سوال طراحی کنید.')
                     ->withInput();
@@ -103,7 +103,7 @@ class ExamController extends Controller
         try {
             $user = Auth::user();
 
-            if ($setting && $setting->max_soal && ! $user->hasRole('teacher')) {
+            if ($setting && $setting->max_soal && !$user->hasRole('teacher')) {
                 $questionCount = Question::where('session_id', $session_id)
                     ->where('user_id', $user->id)
                     ->count();
@@ -211,7 +211,7 @@ class ExamController extends Controller
                     ->orderBy('id', 'desc')
                     ->first();
 
-                if (! $lastSession || $session->id != $lastSession->id) {
+                if (!$lastSession || $session->id != $lastSession->id) {
                     return redirect()->back()
                         ->with('error', 'شما فقط می‌توانید سوالات آخرین جلسه این درس را ویرایش کنید.')
                         ->withInput();
@@ -295,10 +295,10 @@ class ExamController extends Controller
             'statusOptions',
             'designerName'
         ))->with([
-            'pageTitle' => 'نمایش سوال',
-            'pageName' => 'سوال',
-            'pageDescription' => 'مشاهده جزئیات سوال',
-        ]);
+                    'pageTitle' => 'نمایش سوال',
+                    'pageName' => 'سوال',
+                    'pageDescription' => 'مشاهده جزئیات سوال',
+                ]);
     }
 
     /**
@@ -452,18 +452,22 @@ class ExamController extends Controller
         $course = Course::findOrFail($courseId);
         $setting = Setting::where('course_id', $course->id)->first();
 
-        if (! $setting) {
+        if (!$setting) {
             return redirect()->back()->with('error', 'تنظیمات این دوره کامل نیست.');
         }
 
         $sessions = $course->sessions()->pluck('id');
-
         $totalQuestions = Question::whereIn('session_id', $sessions)
-            ->whereIn('status', [1, 2])
-            ->count();
+            ->whereIn('status', [1, 2])->count();
 
         if ($totalQuestions == 0) {
             return redirect()->back()->with('error', 'هیچ سوالی برای این درس وجود ندارد.');
+        }
+
+        $question = $this->getQuestionForSelfTest($sessions, $setting);
+
+        if (!$question) {
+            return redirect()->back()->with('error', 'هنوز سوالی برای خودآزمایی طرح نشده است.');
         }
 
         $user = Auth::user();
@@ -475,51 +479,49 @@ class ExamController extends Controller
             'azmon_id' => null,
         ]);
 
-        $question = $this->getQuestionForSelfTest($sessions, $setting);
         $q_num = $setting->q_num ?? 10;
+        $num = 1;
+        $showQuiz = $setting->show_quiz ?? 0;
 
-        if (! $question) {
-            return redirect()->back()->with('error', 'هنوز سوالی برای خودآزمایی طرح نشده است.');
-        }
+        $shuffledOptions = [];
 
-        // شافل کردن گزینه‌ها
-        $options = [
-            ['label' => 'الف', 'value' => $question->answer1, 'index' => 0],
-            ['label' => 'ب', 'value' => $question->answer2, 'index' => 1],
-            ['label' => 'ج', 'value' => $question->answer3, 'index' => 2],
-            ['label' => 'د', 'value' => $question->answer4, 'index' => 3],
-        ];
-        shuffle($options);
+        if ((int) $question->type === 0) {
+            $options = [
+                ['label' => 'الف', 'value' => $question->answer1, 'index' => 0],
+                ['label' => 'ب', 'value' => $question->answer2, 'index' => 1],
+                ['label' => 'ج', 'value' => $question->answer3, 'index' => 2],
+                ['label' => 'د', 'value' => $question->answer4, 'index' => 3],
+            ];
 
-        $correctIndex = null;
-        foreach ($options as $key => $opt) {
-            if ($opt['index'] == ($question->answer - 1)) {
-                $correctIndex = $key;
-                break;
+            shuffle($options);
+            $correctIndex = null;
+
+            foreach ($options as $key => $opt) {
+                if ($opt['index'] == ((int) $question->answer - 1)) {
+                    $correctIndex = $key;
+                    break;
+                }
             }
+
+            \Session::put('shuffled_question_' . $question->id, [
+                'options' => $options,
+                'correct_index' => $correctIndex,
+            ]);
+
+            $shuffledOptions = $options;
         }
-
-        \Session::put('shuffled_question_' . $question->id, [
-            'options' => $options,
-            'correct_index' => $correctIndex,
-        ]);
-
-        $shuffledOptions = $options;
 
         $answer = Answer::create([
             'quiz_id' => $quiz->id,
             'question_id' => $question->id,
+            'answer' => null,
         ]);
 
-        $num = 1;
-        $showQuiz = $setting->show_quiz ?? 0;
-
-        // ---------- اطلاعات تایمر ----------
         $timerData = [
             'enabled' => false,
-            'type' => null, // 'per_question' or 'total'
-            'time_per_question' => null, // seconds
-            'total_time' => null, // seconds
+            'type' => null,
+            'time_per_question' => null,
+            'total_time' => null,
         ];
 
         if ($setting->time_limit_khod == 1) {
@@ -530,7 +532,7 @@ class ExamController extends Controller
             } elseif ($setting->total_time_limit > 0) {
                 $timerData['enabled'] = true;
                 $timerData['type'] = 'total';
-                $timerData['total_time'] = $setting->total_time_limit * 60; // convert to seconds
+                $timerData['total_time'] = $setting->total_time_limit * 60;
             }
         }
 
@@ -545,10 +547,10 @@ class ExamController extends Controller
             'timerData',
             'quiz'
         ))->with([
-            'pageTitle' => 'خودآزمایی',
-            'pageName' => 'خودآزمایی',
-            'pageDescription' => 'به سوالات با دقت پاسخ دهید',
-        ]);
+                    'pageTitle' => 'خودآزمایی',
+                    'pageName' => 'خودآزمایی',
+                    'pageDescription' => 'به سوالات با دقت پاسخ دهید',
+                ]);
     }
 
     /**
@@ -558,15 +560,14 @@ class ExamController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'answer_id' => 'required|exists:answers,id',
-            'answer' => 'nullable|string',
+            'answer' => 'nullable|string|max:500',
         ]);
 
         if ($validator->fails()) {
-            if ($request->ajax()) {
-                return response()->json(['success' => false, 'errors' => $validator->errors()], 422);
-            }
-
-            return redirect()->back()->withErrors($validator);
+            return response()->json([
+                'success' => false,
+                'errors' => $validator->errors(),
+            ], 422);
         }
 
         $currentAnswer = Answer::findOrFail($request->answer_id);
@@ -574,168 +575,183 @@ class ExamController extends Controller
         $course = Course::findOrFail($quiz->course_id);
         $setting = Setting::where('course_id', $course->id)->first();
 
-        if (! $setting) {
-            if ($request->ajax()) {
-                return response()->json(['success' => false, 'message' => 'تنظیمات دوره کامل نیست.']);
-            }
-
-            return redirect()->back()->with('error', 'تنظیمات این دوره کامل نیست.');
+        if (!$setting) {
+            return response()->json([
+                'success' => false,
+                'message' => 'تنظیمات این دوره کامل نیست.',
+            ]);
         }
 
         $q_num = $setting->q_num ?? 10;
         $showQuiz = $setting->show_quiz ?? 0;
 
-        // ─── ذخیره پاسخ کاربر (اگر ارسال شده باشد) ───
+        $currentQuestion = Question::findOrFail($currentAnswer->question_id);
+        $hasAnswer = $request->filled('answer');
+
         $previousQuestion = null;
-        $isCorrect = false;
-        $userAnswerIndex = null;
-        $shuffledOptionsPrev = null;
-        $correctIndexPrev = null;
-        $hasAnswer = $request->has('answer') && $request->answer !== null && $request->answer !== '';
+        $previousData = null;
 
         if ($hasAnswer) {
-            $userAnswerIndex = (int) $request->answer; // ۰ تا ۳
-            $currentAnswer->answer = $userAnswerIndex + 1;
-            $currentAnswer->save();
+            if ((int) $currentQuestion->type === 0) {
+                $selectedIndex = (int) $request->answer;
+                $shuffledData = \Session::get('shuffled_question_' . $currentQuestion->id);
+                $options = $shuffledData['options'] ?? [];
 
-            if ($showQuiz == 1) {
-                $previousQuestion = Question::find($currentAnswer->question_id);
-                $shuffledData = \Session::get('shuffled_question_' . $previousQuestion->id);
-                if ($shuffledData) {
-                    $shuffledOptionsPrev = $shuffledData['options'];
-                    $correctIndexPrev = $shuffledData['correct_index'];
-                    $isCorrect = ($currentAnswer->answer == ($correctIndexPrev + 1));
+                if (!isset($options[$selectedIndex])) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'گزینه انتخاب‌شده معتبر نیست.',
+                    ], 422);
                 }
+
+                // ذخیره شماره گزینه اصلی، نه شماره گزینه شافل‌شده
+                $currentAnswer->answer = $options[$selectedIndex]['index'] + 1;
+            } else {
+                $currentAnswer->answer = trim($request->answer);
             }
         } else {
-            // بدون پاسخ -> غلط محسوب می‌شود
-            $currentAnswer->answer = null; // نشانه عدم پاسخ
-            $currentAnswer->save();
+            $currentAnswer->answer = null;
+        }
 
-            if ($showQuiz == 1) {
-                $previousQuestion = Question::find($currentAnswer->question_id);
-                $shuffledData = \Session::get('shuffled_question_' . $previousQuestion->id);
-                if ($shuffledData) {
-                    $shuffledOptionsPrev = $shuffledData['options'];
-                    $correctIndexPrev = $shuffledData['correct_index'];
-                    $isCorrect = false;
-                    $userAnswerIndex = null;
+        $currentAnswer->save();
+
+        if ($showQuiz == 1) {
+            $previousQuestion = $currentQuestion;
+            $isCorrect = false;
+
+            if ((int) $currentQuestion->type === 0) {
+                $shuffledData = \Session::get('shuffled_question_' . $currentQuestion->id);
+
+                $options = $shuffledData['options'] ?? [
+                    ['label' => 'الف', 'value' => $currentQuestion->answer1, 'index' => 0],
+                    ['label' => 'ب', 'value' => $currentQuestion->answer2, 'index' => 1],
+                    ['label' => 'ج', 'value' => $currentQuestion->answer3, 'index' => 2],
+                    ['label' => 'د', 'value' => $currentQuestion->answer4, 'index' => 3],
+                ];
+
+                $correctIndex = null;
+                $userAnswerIndex = null;
+
+                foreach ($options as $index => $option) {
+                    if ($option['index'] == ((int) $currentQuestion->answer - 1)) {
+                        $correctIndex = $index;
+                    }
+
+                    if (
+                        $currentAnswer->answer !== null &&
+                        $option['index'] == ((int) $currentAnswer->answer - 1)
+                    ) {
+                        $userAnswerIndex = $index;
+                    }
                 }
+
+                $isCorrect = $currentAnswer->answer !== null &&
+                    (int) $currentAnswer->answer === (int) $currentQuestion->answer;
+
+                $previousData = [
+                    'type' => 0,
+                    'question' => $currentQuestion->question,
+                    'options' => $options,
+                    'correct_index' => $correctIndex,
+                    'user_answer_index' => $userAnswerIndex,
+                    'is_correct' => $isCorrect,
+                    'has_answer' => $hasAnswer,
+                ];
+            } else {
+                $isCorrect = $currentAnswer->answer !== null &&
+                    $this->normalizeShortAnswer($currentAnswer->answer) ===
+                    $this->normalizeShortAnswer($currentQuestion->answer);
+
+                $previousData = [
+                    'type' => 1,
+                    'question' => $currentQuestion->question,
+                    'user_answer' => $currentAnswer->answer,
+                    'correct_answer' => $currentQuestion->answer,
+                    'is_correct' => $isCorrect,
+                    'has_answer' => $hasAnswer,
+                ];
             }
         }
 
-        // ─── دریافت سوالات قبلی (همه سوالات این آزمون) ───
-        $oldQuestions = Answer::where('quiz_id', $currentAnswer->quiz_id)
-            ->pluck('question_id')
-            ->toArray();
+        $oldQuestions = Answer::where('quiz_id', $quiz->id)
+            ->pluck('question_id')->toArray();
+
+        $totalAnswered = Answer::where('quiz_id', $quiz->id)->count();
+
+        if ($totalAnswered >= $q_num) {
+            return response()->json([
+                'success' => true,
+                'finished' => true,
+                'quiz_id' => $quiz->id,
+            ]);
+        }
 
         $sessions = $course->sessions()->pluck('id');
+        $nextQuestion = $this->getNextQuestionForSelfTest(
+            $sessions,
+            $setting,
+            $oldQuestions
+        );
 
-        // ─── بررسی پایان آزمون ───
-        $totalAnswered = Answer::where('quiz_id', $currentAnswer->quiz_id)->count();
-        if ($totalAnswered >= $q_num) {
-            // پایان آزمون
-            if ($request->ajax()) {
-                return response()->json([
-                    'success' => true,
-                    'finished' => true,
-                    'quiz_id' => $quiz->id,
-                ]);
-            }
-
-            return $this->finishSelfTest($quiz, $course, $setting);
+        if (!$nextQuestion) {
+            return response()->json([
+                'success' => true,
+                'finished' => true,
+                'quiz_id' => $quiz->id,
+            ]);
         }
 
-        // ─── دریافت سوال بعدی ───
-        $nextQuestion = $this->getNextQuestionForSelfTest($sessions, $setting, $oldQuestions);
+        $shuffledOptions = [];
 
-        if (! $nextQuestion) {
-            if ($request->ajax()) {
-                return response()->json([
-                    'success' => true,
-                    'finished' => true,
-                    'quiz_id' => $quiz->id,
-                ]);
+        if ((int) $nextQuestion->type === 0) {
+            $options = [
+                ['label' => 'الف', 'value' => $nextQuestion->answer1, 'index' => 0],
+                ['label' => 'ب', 'value' => $nextQuestion->answer2, 'index' => 1],
+                ['label' => 'ج', 'value' => $nextQuestion->answer3, 'index' => 2],
+                ['label' => 'د', 'value' => $nextQuestion->answer4, 'index' => 3],
+            ];
+
+            shuffle($options);
+
+            $correctIndex = null;
+
+            foreach ($options as $key => $opt) {
+                if ($opt['index'] == ((int) $nextQuestion->answer - 1)) {
+                    $correctIndex = $key;
+                    break;
+                }
             }
 
-            return $this->finishSelfTest($quiz, $course, $setting);
+            \Session::put('shuffled_question_' . $nextQuestion->id, [
+                'options' => $options,
+                'correct_index' => $correctIndex,
+            ]);
+
+            $shuffledOptions = $options;
         }
 
-        // --- شافل کردن گزینه‌های سوال جدید ---
-        $options = [
-            ['label' => 'الف', 'value' => $nextQuestion->answer1, 'index' => 0],
-            ['label' => 'ب', 'value' => $nextQuestion->answer2, 'index' => 1],
-            ['label' => 'ج', 'value' => $nextQuestion->answer3, 'index' => 2],
-            ['label' => 'د', 'value' => $nextQuestion->answer4, 'index' => 3],
-        ];
-        shuffle($options);
-
-        $correctIndex = null;
-        foreach ($options as $key => $opt) {
-            if ($opt['index'] == ($nextQuestion->answer - 1)) {
-                $correctIndex = $key;
-                break;
-            }
-        }
-
-        \Session::put('shuffled_question_' . $nextQuestion->id, [
-            'options' => $options,
-            'correct_index' => $correctIndex,
-        ]);
-
-        $shuffledOptions = $options;
-
-        // --- ایجاد پاسخ جدید برای سوال بعدی ---
         $newAnswer = Answer::create([
             'quiz_id' => $quiz->id,
             'question_id' => $nextQuestion->id,
+            'answer' => null,
         ]);
 
         $num = Answer::where('quiz_id', $quiz->id)->count();
 
-        // ─── پاسخ AJAX ───
-        if ($request->ajax()) {
-            return response()->json([
-                'success' => true,
-                'finished' => false,
-                'show_quiz' => $showQuiz,
-                'previous' => [
-                    'question' => $previousQuestion ? $previousQuestion->question : null,
-                    'options' => $shuffledOptionsPrev,
-                    'correct_index' => $correctIndexPrev,
-                    'user_answer_index' => $userAnswerIndex,
-                    'is_correct' => $isCorrect,
-                    'has_answer' => $hasAnswer,
-                ],
-                'next' => [
-                    'question_id' => $nextQuestion->id,
-                    'question_text' => $nextQuestion->question,
-                    'options' => $shuffledOptions,
-                    'answer_id' => $newAnswer->id,
-                    'num' => $num,
-                    'total' => $q_num,
-                ],
-            ]);
-        }
-
-        // ─── پاسخ معمولی ───
-        return view('student.self-test', compact(
-            'nextQuestion',
-            'newAnswer',
-            'q_num',
-            'num',
-            'course',
-            'showQuiz',
-            'previousQuestion',
-            'isCorrect',
-            'userAnswerIndex',
-            'shuffledOptionsPrev',
-            'correctIndexPrev',
-            'shuffledOptions'
-        ))->with([
-            'pageTitle' => 'خودآزمایی',
-            'pageName' => 'خودآزمایی',
-            'pageDescription' => 'به سوالات با دقت پاسخ دهید',
+        return response()->json([
+            'success' => true,
+            'finished' => false,
+            'show_quiz' => $showQuiz,
+            'previous' => $previousData,
+            'next' => [
+                'question_id' => $nextQuestion->id,
+                'question_text' => $nextQuestion->question,
+                'question_type' => (int) $nextQuestion->type,
+                'options' => $shuffledOptions,
+                'answer_id' => $newAnswer->id,
+                'num' => $num,
+                'total' => $q_num,
+            ],
         ]);
     }
 
@@ -749,86 +765,130 @@ class ExamController extends Controller
         $correctAnswers = 0;
 
         foreach ($answers as $ans) {
-            $shuffledData = \Session::get('shuffled_question_' . $ans->question_id);
-            if ($shuffledData) {
-                $correctIndex = $shuffledData['correct_index']; // ۰ تا ۳
-                // پاسخ ذخیره‌شده ۱ تا ۴ است، پس باید با ($correctIndex + 1) مقایسه شود
-                if ($ans->answer == ($correctIndex + 1)) {
+            if ($ans->answer === null || $ans->answer === '') {
+                continue;
+            }
+
+            $question = Question::find($ans->question_id);
+
+            if (!$question) {
+                continue;
+            }
+
+            if ((int) $question->type === 0) {
+                if ((int) $ans->answer === (int) $question->answer) {
                     $correctAnswers++;
                 }
             } else {
-                $question = Question::find($ans->question_id);
-                if ($question && $ans->answer == $question->answer) {
+                if (
+                    $this->normalizeShortAnswer($ans->answer) ===
+                    $this->normalizeShortAnswer($question->answer)
+                ) {
                     $correctAnswers++;
                 }
             }
         }
-        $score = $totalQuestions > 0 ? ($correctAnswers * 20) / $totalQuestions : 0;
+
+        $score = $totalQuestions > 0
+            ? ($correctAnswers * 20) / $totalQuestions
+            : 0;
+
         $quiz->score = $score;
         $quiz->save();
 
         if ($setting->natije == '1') {
-            return redirect()->route('student.selfTest.results', ['quiz_id' => $quiz->id])
-                ->with('success', "از {$totalQuestions} سوال، به {$correctAnswers} سوال پاسخ صحیح دادید.");
+            return redirect()->route('student.selfTest.results', [
+                'quiz_id' => $quiz->id,
+            ])->with(
+                    'success',
+                    "از {$totalQuestions} سوال، به {$correctAnswers} سوال پاسخ صحیح دادید."
+                );
         }
 
         return redirect()->route('view.coure.St', $course->id);
     }
-
     /**
      * نمایش نتایج (ویرایش شده برای پاسخ‌های null)
      */
     public function selfTestResults($quizId)
     {
         $quiz = Quiz::findOrFail($quizId);
-        $answers = Answer::where('quiz_id', $quizId)->get();
-        $questions = Question::whereIn('id', $answers->pluck('question_id'))->get();
+
+        $answers = Answer::where('quiz_id', $quizId)->get()->keyBy('question_id');
+
+        $questions = Question::whereIn('id', $answers->keys())->get();
 
         $totalQuestions = $questions->count();
         $correctAnswers = 0;
 
         foreach ($questions as $question) {
-            $answer = Answer::where('quiz_id', $quizId)
-                ->where('question_id', $question->id)
-                ->first();
-            $question['user_answer'] = $answer;
+            $answer = $answers->get($question->id);
 
-            $shuffledData = \Session::get('shuffled_question_' . $question->id);
-            if ($shuffledData) {
-                $question['shuffled_options'] = $shuffledData['options'];
-                $question['shuffled_correct_index'] = $shuffledData['correct_index'];
-            } else {
-                $question['shuffled_options'] = [
-                    ['value' => $question->answer1, 'index' => 0],
-                    ['value' => $question->answer2, 'index' => 1],
-                    ['value' => $question->answer3, 'index' => 2],
-                    ['value' => $question->answer4, 'index' => 3],
+            $question->user_answer = $answer;
+            $question->is_correct = false;
+            $question->user_answer_index = null;
+            $question->shuffled_options = [];
+
+            if ((int) $question->type === 0) {
+                $shuffledData = \Session::get('shuffled_question_' . $question->id);
+
+                $options = $shuffledData['options'] ?? [
+                    ['label' => 'الف', 'value' => $question->answer1, 'index' => 0],
+                    ['label' => 'ب', 'value' => $question->answer2, 'index' => 1],
+                    ['label' => 'ج', 'value' => $question->answer3, 'index' => 2],
+                    ['label' => 'د', 'value' => $question->answer4, 'index' => 3],
                 ];
-                $question['shuffled_correct_index'] = $question->answer - 1;
-            }
 
-            if ($answer) {
-                if ($answer->answer === null) {
-                    $question['user_answer_index'] = null;
-                } else {
-                    $question['user_answer_index'] = $answer->answer - 1;
-                    if ($answer->answer == ($question['shuffled_correct_index'] + 1)) {
-                        $correctAnswers++;
+                $question->shuffled_options = $options;
+                $question->shuffled_correct_index = null;
+
+                foreach ($options as $index => $option) {
+                    if ($option['index'] == ((int) $question->answer - 1)) {
+                        $question->shuffled_correct_index = $index;
+                    }
+
+                    if (
+                        $answer && $answer->answer !== null &&
+                        $option['index'] == ((int) $answer->answer - 1)
+                    ) {
+                        $question->user_answer_index = $index;
                     }
                 }
+
+                $question->is_correct = $answer &&
+                    $answer->answer !== null &&
+                    (int) $answer->answer === (int) $question->answer;
             } else {
-                $question['user_answer_index'] = null;
+                $question->user_answer_text = $answer->answer ?? null;
+                $question->correct_answer_text = $question->answer;
+
+                $question->is_correct = $answer &&
+                    $answer->answer !== null &&
+                    $this->normalizeShortAnswer($answer->answer) ===
+                    $this->normalizeShortAnswer($question->answer);
+            }
+
+            if ($question->is_correct) {
+                $correctAnswers++;
             }
         }
 
-        $score = $totalQuestions > 0 ? ($correctAnswers * 20) / $totalQuestions : 0;
+        $score = $totalQuestions > 0
+            ? ($correctAnswers * 20) / $totalQuestions
+            : 0;
+
         $motivational = $this->getMotivationalMessage($score);
 
-        $course = Course::find($quiz->course_id);
-        if ($course->settings->natije != 1) {
+        $course = Course::findOrFail($quiz->course_id);
+
+        if (!$course->settings || $course->settings->natije != 1) {
             return redirect()->route('view.coure.St', $course->id);
         }
+
         $user = User::find($quiz->user_id);
+
+        $quiz->score = $score;
+        $quiz->save();
 
         return view('student.self-test-result', compact(
             'questions',
@@ -905,7 +965,7 @@ class ExamController extends Controller
         $course = Course::findOrFail($courseId);
         $setting = Setting::where('course_id', $course->id)->first();
 
-        if (! $setting) {
+        if (!$setting) {
             return response()->json([
                 'success' => false,
                 'message' => 'تنظیمات این دوره کامل نیست.',
@@ -1037,5 +1097,13 @@ class ExamController extends Controller
                 'message' => 'خطا در دریافت سوالات: ' . $e->getMessage(),
             ], 500);
         }
+    }
+    private function normalizeShortAnswer($answer)
+    {
+        $answer = trim((string) $answer);
+        $answer = str_replace(['ي', 'ك'], ['ی', 'ک'], $answer);
+        $answer = preg_replace('/\s+/u', ' ', $answer);
+
+        return mb_strtolower($answer, 'UTF-8');
     }
 }

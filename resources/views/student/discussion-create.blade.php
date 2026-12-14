@@ -67,6 +67,7 @@
             action="{{ isset($discussion) && $discussion
                 ? route('student.discussion.update', $discussion->id)
                 : route('student.discussion.store') }}"
+            id="discussionForm"
         >
             @csrf
 
@@ -77,10 +78,10 @@
             @php
                 $guideText = $course->settings->ersal_gozaresh_desc
                     ?? 'موضوع اصلی این جلسه چه بود و چه هدفی داشت؟ لطفاً یک نکتهٔ آموزنده از مطالب ارائه شده را با بیانی دیگر (به زبان خودتان) بازنویسی کنید.';
-
+            
                 $guideText = strip_tags($guideText);
                 $guideText = trim($guideText);
-                $guideText = preg_replace('/^["\']+|["\']+$/', '', $guideText);
+                $guideText = trim($guideText, "\"'");
             @endphp
 
             <div class="guide-text-box">
@@ -113,11 +114,14 @@
                 <div class="help-text">
                     <i class="fas fa-info-circle"></i>
                     می‌توانید از ابزارهای ویرایشگر برای فرمت‌دهی متن استفاده کنید.
+                    <span id="charCount" style="margin-right: 8px;">
+                        (0 / 100 کاراکتر)
+                    </span>
                 </div>
             </div>
 
             <div class="form-actions">
-                <button type="submit" class="btn-submit btn-submit-primary">
+                <button type="submit" id="submitBtn" class="btn-submit btn-submit-primary" disabled>
                     <i class="fas {{ isset($discussion) && $discussion ? 'fa-save' : 'fa-paper-plane' }}"></i>
                     {{ isset($discussion) && $discussion ? 'ذخیره تغییرات' : 'ارسال گزارش' }}
                 </button>
@@ -140,6 +144,11 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+
+    const submitBtn = document.getElementById('submitBtn');
+    const charCount = document.getElementById('charCount');
+    const form = document.getElementById('discussionForm');
+
     const editor = new Jodit('#reportEditor', {
         width: '100%',
         height: 300,
@@ -270,6 +279,41 @@ document.addEventListener('DOMContentLoaded', function () {
             background: ['#ffffff', '#ffff00', '#00ffff', '#ffcc99']
         }
     });
+
+    // بررسی حداقل 100 کاراکتر
+    function checkTextLength() {
+        const text = editor.value
+            .replace(/<[^>]*>/g, '')
+            .replace(/&nbsp;/g, ' ')
+            .trim();
+
+        const length = text.length;
+
+        charCount.textContent = `(${length} / 100 کاراکتر)`;
+
+        submitBtn.disabled = length < 100;
+    }
+
+    editor.events.on('change', checkTextLength);
+
+    // بررسی هنگام ارسال فرم
+    form.addEventListener('submit', function (e) {
+        checkTextLength();
+
+        const text = editor.value
+            .replace(/<[^>]*>/g, '')
+            .replace(/&nbsp;/g, ' ')
+            .trim();
+
+        if (text.length < 100) {
+            e.preventDefault();
+            alert('متن گزارش باید حداقل 100 کاراکتر داشته باشد.');
+        }
+    });
+
+    // بررسی متن اولیه در حالت ویرایش
+    checkTextLength();
+
 });
 </script>
 @endsection

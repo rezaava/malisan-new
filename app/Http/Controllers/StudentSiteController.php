@@ -864,13 +864,6 @@ class StudentSiteController extends Controller
         $mostamer_score = 0;
 
         // نمره تلاش
-        $nomre_har_talash = 5;
-        $talash_soal = min(5, $nomre_har_talash * $questions_all / ($setting->jalasat * ($setting->max_soal - 1)));
-        $talash_gozaresh = min(5, $nomre_har_talash * $disc_all / $setting->jalasat);
-        $talash_davari_soal = min(5, $nomre_har_talash * $davarii['q'] / ($setting->jalasat * 2 * 6));
-        $talash_davari_gozaresh = min(5, $nomre_har_talash * $davarii['gozaresh'] / ($setting->jalasat * 6));
-        $talash_khod = min(5, $nomre_har_talash * $count_azmoon / ($setting->jalasat * (7 * 5)));
-
         $nomre['talash'] = 0;
 
         // نمره نهایی
