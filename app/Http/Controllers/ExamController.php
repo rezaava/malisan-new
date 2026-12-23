@@ -937,6 +937,7 @@ class ExamController extends Controller
         };
 
         return Question::whereIn('session_id', $sessions)
+            ->where('type', 0)
             ->whereIn('status', $statusFilter)
             ->whereNotIn('id', $oldQuestions)
             ->inRandomOrder()

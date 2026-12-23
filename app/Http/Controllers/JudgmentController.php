@@ -486,32 +486,43 @@ class JudgmentController extends Controller
         return $judgeNumber; // شماره داور (۱، ۲ یا ۳)
     }
 
-    /**
-     * برگشت آیتم به کاربر (برای اصلاح) - فقط در صورت رد شدن
-     * کامنت در فیلد comment1, comment2 یا comment3 بر اساس شماره داور ذخیره می‌شود
-     */
     private function returnItemToUser($itemId, $type, $comment, $judgeNumber)
     {
-        // تعیین نام فیلد کامنت بر اساس شماره داور
-        $field = 'comment' . $judgeNumber; // comment1, comment2, comment3
-
         switch ($type) {
             case 'question':
+                $scoreQuestion = new ScoreQuestion();
+                $scoreQuestion->user_id = auth()->id();
+                $scoreQuestion->question_id = $itemId;
+                $scoreQuestion->score = null;
+                $scoreQuestion->negaresh = 0;
+                $scoreQuestion->gozine = 0;
+                $scoreQuestion->dark = 0;
+                $scoreQuestion->comment = $comment;
+                $scoreQuestion->status = ScoreQuestion::STATUS_RETURNED;
+                $scoreQuestion->save();
                 Question::where('id', $itemId)->update([
                     'status' => 0,
-                    $field => $comment,
                 ]);
                 break;
             case 'discussion':
+                $scoreDiscussion = new ScoreDiscussion();
+                $scoreDiscussion->user_id = auth()->id();
+                $scoreDiscussion->discussion_id = $itemId;
+                $scoreDiscussion->score = null;
+                $scoreDiscussion->negaresh = 0;
+                $scoreDiscussion->gozine = 0;
+                $scoreDiscussion->dark = 0;
+                $scoreDiscussion->comment = $comment;
+                $scoreDiscussion->status = ScoreDiscussion::STATUS_RETURNED;
+                $scoreDiscussion->save();
                 Discussion::where('id', $itemId)->update([
                     'status' => 0,
-                    $field => $comment,
                 ]);
                 break;
             case 'exercise':
                 ExerciseAnswer::where('id', $itemId)->update([
                     'status' => 'returned',
-                    $field => $comment,
+                    'comment' . $judgeNumber => $comment,
                 ]);
                 break;
         }

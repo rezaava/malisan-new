@@ -748,16 +748,12 @@ class StudentSiteController extends Controller
         $all_q = Question::whereIn('session_id', $sessions)->pluck('id');
         $all_d = Discussion::whereIn('session_id', $sessions)->pluck('id');
 
-        $davari_q = Score::withTrashed()
-            ->whereIn('sub_id', $all_q)
-            ->where('type', 1)
-            ->where('user_id', $user->id)
+        $davari_q = ScoreQuestion::
+            where('user_id', $user->id)
             ->count();
 
-        $davari_gozaresh = Score::withTrashed()
-            ->whereIn('sub_id', $all_d)
-            ->where('type', 2)
-            ->where('user_id', $user->id)
+        $davari_gozaresh = ScoreDiscussion::
+            where('user_id', $user->id)
             ->count();
 
         $davarii = [
