@@ -78,42 +78,24 @@
         @php $qNum = 1; @endphp
 
         @foreach ($questions as $question)
-
             @php
                 $type = (int) ($question->type ?? 0);
 
                 $userAnswer = $question['user_answer'] ?? null;
-
                 $userAnswerValue = $userAnswer->answer ?? null;
 
                 $shuffledOptions = $question['shuffled_options'] ?? [];
-
                 $shuffledCorrectIndex = $question['shuffled_correct_index'] ?? null;
-
                 $userAnswerIndex = $question['user_answer_index'] ?? null;
 
-                /*
-                 * تشخیص صحت پاسخ
-                 * برای تستی از اندیس شافل
-                 * برای کوتاه پاسخ از is_correct ارسالی Controller
-                 */
-                if ($type === 0) {
-                    if ($userAnswerValue === null || $userAnswerValue === '') {
-                        $isCorrect = false;
-                    } elseif ($shuffledCorrectIndex !== null) {
-                        $isCorrect = ((int) $userAnswerValue === ((int) $shuffledCorrectIndex + 1));
-                    } else {
-                        $isCorrect = ((int) $userAnswerValue === (int) $question->answer);
-                    }
-                } else {
-                    $isCorrect = (bool) ($question['is_correct'] ?? false);
-                }
+                // استفاده از نتیجه محاسبه‌شده در Controller
+                $isCorrect = (bool) ($question['is_correct'] ?? false);
 
-                $hasAnswer = $userAnswerValue !== null && trim((string) $userAnswerValue) !== '';
+                $hasAnswer = $userAnswerValue !== null
+                    && trim((string) $userAnswerValue) !== '';
 
                 $cardClass = $isCorrect ? 'correct' : 'wrong';
             @endphp
-
             <div class="question-result-card {{ $cardClass }}">
 
                 <div class="question-result-header">
